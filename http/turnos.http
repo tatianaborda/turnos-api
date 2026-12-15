@@ -1,17 +1,24 @@
 ### Funciona en IntelliJ (HTTP Client) y en VS Code (extensión REST Client)
+### data.sql carga 3 turnos de ejemplo (ids 1, 2 y 3) para el 4 y 5 de marzo de 2030
+### (son feriados de Carnaval en AR: no se puede reservar ni mover un turno a esas fechas).
 @base = http://localhost:8080
 
 ### Hola mundo
 GET {{base}}/hola?nombre=Bootcamp
 
-### Crear turno
+### ¿En qué hilo corre el request? (virtual threads)
+GET {{base}}/hola/hilo
+
+### ---------- Alta y validaciones ----------
+
+### Crear turno (201 + Location)
 POST {{base}}/api/turnos
 Content-Type: application/json
 
 {
   "cliente": "Ana Pérez",
   "servicio": "Corte de pelo",
-  "fechaHora": "2026-10-05T10:30:00"
+  "fechaHora": "2030-03-12T10:30:00"
 }
 
 ### Crear otro turno
@@ -21,8 +28,50 @@ Content-Type: application/json
 {
   "cliente": "Bruno Díaz",
   "servicio": "Consulta nutricional",
-  "fechaHora": "2026-10-04T16:00:00"
+  "fechaHora": "2030-03-13T16:00:00"
 }
+
+### Mismo horario que el turno recién creado (409 horario-ocupado)
+POST {{base}}/api/turnos
+Content-Type: application/json
+
+{
+  "cliente": "Carla Gómez",
+  "servicio": "Color",
+  "fechaHora": "2030-03-12T10:30:00"
+}
+
+### Datos inválidos (400 con "errores" por campo)
+POST {{base}}/api/turnos
+Content-Type: application/json
+
+{
+  "cliente": "",
+  "servicio": "Corte de pelo",
+  "fechaHora": "2020-01-01T10:00:00"
+}
+
+### Domingo: fuera del horario laboral (400)
+POST {{base}}/api/turnos
+Content-Type: application/json
+
+{
+  "cliente": "Ana Pérez",
+  "servicio": "Corte de pelo",
+  "fechaHora": "2030-03-10T10:30:00"
+}
+
+### Feriado: Navidad (422 fecha-feriado; requiere internet)
+POST {{base}}/api/turnos
+Content-Type: application/json
+
+{
+  "cliente": "Ana Pérez",
+  "servicio": "Corte de pelo",
+  "fechaHora": "2030-12-25T10:30:00"
+}
+
+### ---------- Consultas v1 (por defecto) ----------
 
 ### Listar todos
 GET {{base}}/api/turnos
@@ -30,11 +79,44 @@ GET {{base}}/api/turnos
 ### Filtrar por estado
 GET {{base}}/api/turnos?estado=PENDIENTE
 
+### Filtrar por estado y cliente (no distingue mayúsculas)
+GET {{base}}/api/turnos?estado=PENDIENTE&cliente=ana
+
 ### Obtener uno
 GET {{base}}/api/turnos/1
 
 ### Obtener uno que no existe (404)
 GET {{base}}/api/turnos/999
+
+### ---------- v2: fecha y hora separadas ----------
+
+### Listar (v2)
+GET {{base}}/api/turnos
+API-Version: 2.0
+
+### Obtener uno (v2)
+GET {{base}}/api/turnos/1
+API-Version: 2.0
+
+### ---------- v3: listado paginado ----------
+
+### Primera página de a 2, más nuevos primero
+GET {{base}}/api/turnos?page=0&size=2&sort=fechaHora,desc
+API-Version: 3.0
+
+### Paginado con filtro
+GET {{base}}/api/turnos?estado=PENDIENTE&page=0&size=5
+API-Version: 3.0
+
+### ---------- Agenda y calendario ----------
+
+### Agenda de un día (sin cancelados, ordenada por hora)
+GET {{base}}/api/turnos/agenda?fecha=2030-03-04
+
+### Feriados del año (requiere internet; 502 si la API externa no responde)
+GET {{base}}/api/calendario/feriados?anio=2030
+
+### ---------- Modificaciones ----------
 
 ### Reemplazar un turno (PUT)
 PUT {{base}}/api/turnos/1
@@ -43,8 +125,14 @@ Content-Type: application/json
 {
   "cliente": "Ana Pérez",
   "servicio": "Corte y color",
-  "fechaHora": "2026-10-05T11:00:00"
+  "fechaHora": "2030-03-14T11:00:00"
 }
 
+### Cancelar un turno
+PATCH {{base}}/api/turnos/2/cancelar
+
+### Cancelarlo otra vez (409 turno-ya-cancelado)
+PATCH {{base}}/api/turnos/2/cancelar
+
 ### Eliminar (204)
-DELETE {{base}}/api/turnos/2
+DELETE {{base}}/api/turnos/3
